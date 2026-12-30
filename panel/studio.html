@@ -1,4 +1,7 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>UGC Studio</title>
+<meta name="claude:search" content="Control panel for making video ads with Claude and Higgsfield. You fill in a brief, choose a presenter and a voice, pick a script, and give feedback per scene. Claude reads what you send and asks before anything costs credits.">
 <style>
   :root{
     --bg:#F2F4F3; --panel:#FFFFFF; --panel2:#EAEEEC; --ink:#182220; --muted:#5C6B66;
@@ -128,15 +131,19 @@
   .steps li::before{content:counter(st);flex:none;width:18px;height:18px;border-radius:50%;background:var(--accent);
     color:var(--accent-ink);font-family:var(--mono);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:2px}
   .steps li strong{color:var(--ink)}
+  .sendstate{font-size:12.5px;color:var(--muted);margin:0 0 14px}
+  .sendstate.ok{color:var(--ok)} .sendstate.bad{color:var(--bad)}
+  .picked{border-color:var(--accent)!important;box-shadow:0 0 0 2px var(--accent-soft)}
   .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);
     border-radius:8px;padding:9px 18px;font-size:13.5px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:50}
   .toast.show{opacity:1}
   @media (prefers-reduced-motion: reduce){.toast{transition:none}}
 </style>
+</head><body>
 
 <header class="top">
   <span class="wordmark">UGC<em>·</em>Studio</span>
-  <span class="sub">brief → cast → previz → take → QC — gates before credits</span>
+  <span class="sub">You approve every step before it costs credits</span>
   <span class="spacer"></span>
   <span class="chip" id="creditsChip" title="Higgsfield credit balance"><span class="dot" id="creditsDot"></span>
     <span>credits</span> <span class="num" id="creditsNum">—</span></span>
@@ -151,9 +158,9 @@
 <div class="wrap">
   <main id="paneBrief">
     <div class="card" style="margin-bottom:14px">
-      <h2>Brief <span class="hint">becomes <span style="font-family:var(--mono)">briefs/&lt;name&gt;.md</span></span></h2>
+      <h2>Brief <span class="hint">saved in this panel as you type</span></h2>
       <div class="grid2">
-        <div class="field"><label for="bName">Brief name (slug)</label><input id="bName" placeholder="glow-serum"></div>
+        <div class="field"><label for="bName">Brief name</label><input id="bName" placeholder="glow-serum"></div>
         <div class="field"><label>Lane</label>
           <div class="seg" id="bLane" data-single="true">
             <button data-v="product-ad" aria-pressed="true">product-ad</button>
@@ -189,7 +196,7 @@
             <button data-v="skip" aria-pressed="false">skip (reusing a look)</button>
           </div></div>
       </div>
-      <div class="field"><label for="bAssets">Assets (paths in assets/)</label><input id="bAssets" placeholder="assets/pack.png, assets/logo.png"></div>
+      <div class="field"><label for="bAssets">Assets (files in your Drive folder)</label><input id="bAssets" placeholder="front.jpg, logo.png"></div>
       <div class="field"><label for="bNotes">Notes (banned claims, language, competitors…)</label><textarea id="bNotes"></textarea></div>
     </div>
 
@@ -237,7 +244,7 @@
         <p class="fine">Claude will generate a 1-credit character reference matching this, show it to you for
         approval, then register it as a reusable custom presenter. Nothing is spent before you approve.</p>
       </div>
-      <p class="fine">The session may never generate a presenter video without your explicit pick — if Cast is empty it must show options and wait.</p>
+      <p class="fine">You always choose the presenter. If you leave this empty, Claude shows you options and waits.</p>
     </div>
 
     <div class="card" style="margin-top:14px">
@@ -280,9 +287,7 @@
 
   <main id="paneScripts" hidden>
     <div class="card" style="margin-bottom:14px">
-      <h2>Script review — example <span class="hint">full text, side by side; pick with the button</span></h2>
-      <p class="fine" style="margin-top:0">This tab holds the current brief's scripts so choices are made reading the
-      actual words — Claude updates it as production advances. Chip = current status.</p>
+      <h2>Scripts <span class="hint">read them side by side, then choose one</span></h2>
       <div id="scriptCards"></div>
     </div>
   </main>
@@ -332,6 +337,12 @@
   </main>
 
   <aside class="rail">
+    <div class="card" id="nowCard" hidden>
+      <h2>Where your ad is</h2>
+      <p id="nowStage" style="margin:0 0 6px;font-weight:600"></p>
+      <p id="nowNote" class="fine" style="margin:0;font-size:13px"></p>
+      <div id="nowCost"></div>
+    </div>
     <div class="card" id="gatesCard">
       <h2>Gates</h2>
       <div class="gates" id="gatesList"></div>
@@ -339,25 +350,26 @@
     <div class="card" id="costCard">
       <h2>Estimated spend</h2>
       <div id="costList"></div>
-      <p class="fine">Talking takes are Marketing Studio (60 cr each). Non-talking b-roll animates approved stills with cheaper models — priced per model at generation time, not estimated here.</p>
+      <p class="fine">This is an estimate. Claude shows you the real cost from Higgsfield before each step and waits for your yes.</p>
     </div>
     <div class="card out">
-      <h2>Make the video</h2>
-      <ol class="steps">
-        <li><span>Fill the form — <strong>Cast</strong> and the required fields.</span></li>
-        <li><span><strong>Copy message for Claude</strong> below.</span></li>
-        <li><span>Paste it into your Claude chat and send. Claude runs casting&nbsp;→ previz&nbsp;→ take&nbsp;→ QC and returns the finished video — asking approval before anything costs credits.</span></li>
-      </ol>
-      <div class="btnrow" style="margin-bottom:14px">
-        <button class="btn primary" id="btnKickoff">Copy message for Claude</button>
+      <div id="sendBox">
+        <h2 id="sendTitle">Make the video</h2>
+        <ol class="steps" id="sendSteps"></ol>
+        <div class="btnrow" style="margin-bottom:10px">
+          <button class="btn primary" id="btnSend" disabled>Send to Claude</button>
+        </div>
+        <p class="sendstate" id="sendState" role="status">Connecting to your panel's storage…</p>
       </div>
-      <h2 id="outTitle">briefs/&lt;name&gt;.md</h2>
+      <h2 id="outTitle">Your brief</h2>
       <pre id="outMd" aria-live="polite"></pre>
-      <div class="btnrow">
-        <button class="btn" id="btnCopy">Copy raw markdown</button>
-        <button class="btn" id="btnDownload">Download .md</button>
+      <div id="fallback" hidden>
+        <p class="fine" style="margin-top:0">This view can't save to the panel. Open the panel in Claude while you are signed in, or copy the text and paste it in your Claude chat.</p>
+        <div class="btnrow">
+          <button class="btn" id="btnCopy">Copy the text</button>
+          <button class="btn" id="btnDownload">Download it</button>
+        </div>
       </div>
-      <p class="fine">Raw markdown is for saving into the repo yourself (<span style="font-family:var(--mono)">briefs/</span>) — the button above already includes it.</p>
     </div>
   </aside>
 </div>
@@ -524,12 +536,12 @@ function renderVoices(){
   const box=$("voiceList"); if(!box) return;
   if(!voices){ return; }
   const g=segValue("voiceGender");
-  box.innerHTML=voices.filter(v=>g==="all"||v.gender===g).map(v=>{
+  box.innerHTML=voices.filter(v=>g==="all"||!v.gender||v.gender===g).map(v=>{
     const tag=accentTags[v.voice_id]||"";
     return `
-    <div class="gate"><span class="name">${esc(v.name)} <span style="color:var(--muted);font-weight:400">(${esc(v.gender)})</span>
+    <div class="gate"><span class="name">${esc(v.name)} ${v.gender?`<span style="color:var(--muted);font-weight:400">(${esc(v.gender)})</span>`:""}
       ${tag?`<span class="st ok" style="margin-left:6px">${esc(tag)}</span>`:""}</span>
-      <a class="srcnote" href="${esc(v.preview_url)}" target="_blank" rel="noopener">preview ↗</a>
+      ${/^https:\/\//.test(v.preview_url||"")?`<a class="srcnote" href="${esc(v.preview_url)}" target="_blank" rel="noopener">listen ↗</a>`:""}
       <button type="button" class="rm" data-tag="US" data-vid="${esc(v.voice_id)}" title="Tag as American">${tag==="US"?"✓US":"US?"}</button>
       <button type="button" class="rm" data-tag="UK" data-vid="${esc(v.voice_id)}" title="Tag as British">${tag==="UK"?"✓UK":"UK?"}</button>
       <button type="button" class="btn" style="padding:3px 12px;font-size:12px" data-pin="${esc(v.voice_id)}"
@@ -624,10 +636,9 @@ function renderRail(){
   const isBrief = !$("paneBrief").hidden;
   const isScripts = !$("paneScripts").hidden;
   if(isScripts){
-    $("gatesList").innerHTML=`<div class="gate"><span class="tag">G1</span><span class="name">Script</span><span class="st ok">V1 in production</span></div>
-      <div class="gate"><span class="tag">G4</span><span class="name">More takes</span><span class="st idle">V2/V3: 60 cr each</span></div>`;
+    $("gatesList").innerHTML=`<div class="gate"><span class="tag">G1</span><span class="name">Script</span><span class="st ${pickedScript?"ok":"warn"}">${pickedScript?esc(pickedScript)+" chosen":SCRIPTS.length?"choose one":"waiting for Claude"}</span></div>`;
     $("costCard").hidden=true;
-    $("outTitle").textContent="output/<brief>/scripts.md";
+    $("outTitle").textContent="Your scripts"; renderSend();
     $("outMd").textContent=scriptsMd();
     return;
   }
@@ -641,52 +652,43 @@ function renderRail(){
     const perTake = dur>12 ? 75 : 60;     /* measured: 12s = 60 cr, 15s = 75 cr; 15s is the platform max */
     const previz = segValue("bPreviz")==="approve" ? beats*1 : 0;
     const takes = variants*perTake;
-    cl.innerHTML=`<div class="cost"><span>Previz stills ×${segValue("bPreviz")==="approve"?beats:0}</span><span class="n">${previz} cr</span></div>
-      <div class="cost"><span>Talking takes ×${variants} (${dur>12?15:12}s @ ${perTake})</span><span class="n">${takes} cr</span></div>
-      <div class="cost total"><span>Committed at G4</span><span class="n">${previz+takes} cr</span></div>`
+    cl.innerHTML=`<div class="cost"><span>Preview stills ×${segValue("bPreviz")==="approve"?beats:0}</span><span class="n">about ${previz}</span></div>
+      <div class="cost"><span>Video takes ×${variants} (${dur>12?15:12} s)</span><span class="n">about ${takes}</span></div>
+      <div class="cost total"><span>All of them, in credits</span><span class="n">about ${previz+takes}</span></div>`
       +(dur>15?`<p class="fine">Note: takes max out at 15s — longer briefs get 15s of speech + local end card.</p>`:"");
     $("costCard").hidden=false;
   } else { $("costCard").hidden=true; }
-  const name=isBrief?`briefs/${briefName()}.md`:
-    `output/${$("fBrief").value.trim()||"<brief>"}/feedback-${$("fTake").value.trim()||"<take>"}.md`;
-  $("outTitle").textContent=name;
+  $("outTitle").textContent=isBrief?"Your brief":"Your feedback"; renderSend();
   $("outMd").textContent=isBrief?briefMd():fbMd();
 }
-function onAnyInput(){ renderRail(); }
+function onAnyInput(){ renderRail(); queueDraft(); }
 document.querySelectorAll("input,textarea").forEach(el=>el.addEventListener("input",onAnyInput));
 document.querySelectorAll("select").forEach(el=>el.addEventListener("change",onAnyInput));
 
 /* ---------- scripts tab ---------- */
-const SCRIPTS = [
-  {v:"V1", title:"Example — problem/solution", status:"example", lines:[
-    ["Hook 0–3s","I almost gave up on <category> entirely."],
-    ["Story 3–9s","Everything I tried was <pain point> — I thought that was normal."],
-    ["The find 9–16s","Then I found this. <One concrete differentiator>."],
-    ["Claim + CTA 16–20s","<Benefit in one line>. <CTA>."]]},
-  {v:"V2", title:"Example — social proof", status:"example", lines:[
-    ["Hook 0–3s","Three people asked me about this — just today."],
-    ["Story 3–9s","<What they noticed / what makes it visibly different>."],
-    ["The find 9–16s","<How it's made / why it's special>."],
-    ["Claim + CTA 16–20s","<Urgency line>. <CTA>."]]},
-];
+let SCRIPTS = [], pickedScript = "";
+function scriptLines(s){ return (Array.isArray(s.lines)?s.lines:[]).map(l=>Array.isArray(l)?[String(l[0]||""),String(l[1]||"")]:[String((l&&l.beat)||""),String((l&&l.text)||"")]); }
 function scriptsMd(){
-  return SCRIPTS.map(s=>`## ${s.v} — ${s.title} (${s.status})\n\n`+
-    s.lines.map(([b,t])=>`- **${b}**: "${t}"`).join("\n")).join("\n\n");
+  if(!SCRIPTS.length) return "No scripts yet. Claude puts them here after you send the brief.";
+  return SCRIPTS.map(s=>`## ${s.v}: ${s.title||""}${s.v===pickedScript?" (chosen)":""}\n\n`+
+    scriptLines(s).map(([b,t])=>`- **${b}**: "${t}"`).join("\n")).join("\n\n");
 }
 function renderScripts(){
-  $("scriptCards").innerHTML = SCRIPTS.map(s=>`
-    <div class="scene">
-      <div class="shead"><span class="sn">${s.v} — ${esc(s.title)}</span>
-        <span class="st ${s.status==="in production"?"ok":"idle"}" style="margin-left:auto">${esc(s.status)}</span></div>
-      ${s.lines.map(([b,t])=>`<div class="q"><span class="ql">${esc(b)}</span><div style="padding-top:3px">"${esc(t)}"</div></div>`).join("")}
+  const box=$("scriptCards");
+  if(!SCRIPTS.length){ box.innerHTML=`<div class="emptycast"><p><strong>No scripts yet.</strong> Send your brief to Claude first. The scripts show up here when they are ready.</p></div>`; return; }
+  box.innerHTML = SCRIPTS.map((s,i)=>`
+    <div class="scene ${s.v===pickedScript?"picked":""}">
+      <div class="shead"><span class="sn">${esc(s.v)}</span><strong>${esc(s.title||"")}</strong></div>
+      ${scriptLines(s).map(([b,t])=>`<div class="q"><span class="ql">${esc(b)}</span><div style="padding-top:3px">"${esc(t)}"</div></div>`).join("")}
       <div class="btnrow" style="margin-top:8px">
-        <button class="btn" data-produce="${s.v}">Copy "produce ${s.v}" message</button>
+        <button class="btn ${s.v===pickedScript?"":"primary"}" data-pick="${i}" ${s.v===pickedScript||!store?"disabled":""}>${s.v===pickedScript?"Chosen":"Use this script"}</button>
       </div>
     </div>`).join("");
-  $("scriptCards").querySelectorAll("[data-produce]").forEach(b=>
-    b.addEventListener("click",()=>copyText(
-      `Please also produce script ${b.dataset.produce} for this brief (60 credits per take at the take gate) — same cast, setting, and pipeline as V1.`,
-      `"produce ${b.dataset.produce}" message`)));
+  box.querySelectorAll("[data-pick]").forEach(b=>b.addEventListener("click",async()=>{
+    const v=SCRIPTS[+b.dataset.pick].v; b.disabled=true;
+    try{ await save("panel/choice",{script:v,at:new Date().toISOString()}); pickedScript=v; renderScripts(); renderRail(); toast("Saved: "+v); }
+    catch(e){ b.disabled=false; toast("Not saved. Try again."); }
+  }));
 }
 
 /* ---------- tabs ---------- */
@@ -717,98 +719,134 @@ async function copyText(t,label){
     ta.select(); document.execCommand("copy"); ta.remove(); toast(label+" copied"); }
 }
 $("btnCopy").addEventListener("click",()=>copyText(currentDoc().md,"Markdown"));
-$("btnKickoff").addEventListener("click",()=>{
-  const d=currentDoc();
-  const msg=d.kind==="brief"
-    ? `Please produce this video. Save the brief below as briefs/${briefName()}.md and run the gated pipeline in playbooks/production.md: script first, then casting exactly as the Cast field says (if undecided, show me options and wait), then previz stills for my approval, and only then generate the take(s). Show me the finished video when QC passes.\n\n${d.md}`
-    : `Here is my scene-by-scene feedback — save it as output/${$("fBrief").value.trim()||"<brief>"}/feedback-${$("fTake").value.trim()||"<take>"}.md, apply it (regenerate flagged scenes only), and fold the "Keep" items into the recipe library.\n\n${d.md}`;
-  copyText(msg,"Kickoff message");
-});
 $("btnDownload").addEventListener("click",async ()=>{
   const d=currentDoc();
-  const dl=window.claude&&window.claude.downloads;
-  if(!dl){ copyText(d.md,"No download support here — markdown"); return; }
+  const dl=window.claude&&window.claude.use?await window.claude.use("downloads"):null;
+  if(!dl){ copyText(d.md,"Text"); return; }
   try{ await dl.save({filename:d.filename,data:d.md}); toast("Saved "+d.filename); }
   catch(e){ if(e&&e.code==="user_denied"){ toast("Save cancelled"); } else { copyText(d.md,"Save failed — markdown"); } }
 });
 
-/* ---------- MCP live data (credits + roster refresh) ---------- */
+/* ---------- the panel's own storage: how the brief and the feedback reach Claude ----------
+   panel/brief    {fields, seg, cast, voice, md, status:"draft"|"sent", by:"panel"|"claude", at}
+   panel/scripts  {items:[{v,title,lines:[{beat,text}]}]}      written by Claude
+   panel/choice   {script, at}                                 written here
+   panel/feedback {md, brief, take, verdict, scenes, status, at}
+   panel/status   {stage, note, costs:[{label,credits}]}       written by Claude            */
+let store=null, ready=false, draftT=0, writing=Promise.resolve(), sentAs={brief:"",feedback:""}, seen="";
+const F_IDS=["bName","bProduct","bAudience","bPain","bBenefit","bCta","bTone","bDuration","bVariants","bBeats","bAssets","bNotes","castDescGender","castDescAge","castDesc","voiceDesc"];
+const F_SEG=["bLane","bAspect","bPreviz","castMode","voiceMode","voiceAccent"];
+const slim=(o,k)=>o?Object.fromEntries(k.filter(x=>o[x]).map(x=>[x,String(o[x])])):null;
+function save(path,data){ const p=writing.catch(()=>{}).then(()=>store.doc(path).set(data)); writing=p; return p; }
+function briefDoc(status){
+  return {fields:Object.fromEntries(F_IDS.map(i=>[i,$(i).value])), seg:Object.fromEntries(F_SEG.map(i=>[i,segValue(i)])),
+    cast:slim(pinnedCast,["name","id","gender"]), voice:slim(pinnedVoice,["name","voice_id","voice_type","gender"]),
+    md:briefMd(), status, by:"panel", at:new Date().toISOString()};
+}
+function setSeg(id,v){ const seg=$(id); if(!seg||![...seg.querySelectorAll("button")].some(b=>b.dataset.v===v)) return;
+  seg.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.v===v?"true":"false")); }
+function applyBrief(d){
+  const f=d.fields||{}, g=d.seg||{};
+  F_IDS.forEach(i=>{ if(typeof f[i]==="string"||typeof f[i]==="number"){ if(document.activeElement!==$(i)) $(i).value=String(f[i]); } });
+  F_SEG.forEach(i=>{ if(typeof g[i]==="string") setSeg(i,g[i]); });
+  if(d.cast&&d.cast.id){ const k=ROSTER.find(a=>a.id===d.cast.id); pinnedCast=k||{name:String(d.cast.name||"Presenter"),id:String(d.cast.id),gender:String(d.cast.gender||"")}; }
+  else if(d.by==="panel") pinnedCast=null;
+  if(d.voice&&d.voice.voice_id) pinnedVoice={name:String(d.voice.name||"Voice"),voice_id:String(d.voice.voice_id),voice_type:String(d.voice.voice_type||""),gender:String(d.voice.gender||"")};
+  setCastMode(segValue("castMode")); const m=segValue("voiceMode"); $("voiceDescribeUI").hidden=m!=="describe"; $("voicePinUI").hidden=m!=="pin";
+  renderRoster(); renderPinned(); renderVoices();
+}
+function queueDraft(){
+  if(!store||!ready||$("paneBrief").hidden) return;
+  clearTimeout(draftT); draftT=setTimeout(()=>{ if(sentAs.brief===briefMd()) return; save("panel/brief",briefDoc("draft")).catch(()=>{}); },1200);
+}
+function mode(){ return !$("paneScripts").hidden?"scripts":!$("paneBrief").hidden?"brief":"feedback"; }
+function renderSend(state){
+  const m=mode(), b=$("btnSend"), st=$("sendState");
+  $("sendBox").hidden=m==="scripts";
+  if(m==="scripts") return;
+  const chat=m==="brief"?"Start with the brief in my panel.":"Read the feedback in my panel.";
+  $("sendTitle").textContent=m==="brief"?"Make the video":"Send your feedback";
+  $("sendSteps").innerHTML=(m==="brief"?["Fill in the form and choose the presenter and the voice.","Click the button below."]:["Fill in what stood out in each scene.","Click the button below."])
+    .concat([`Type this in your Claude chat: <strong>${chat}</strong>`]).map(x=>`<li><span>${x}</span></li>`).join("");
+  b.textContent=m==="brief"?"Send brief to Claude":"Send feedback to Claude";
+  const now=m==="brief"?briefMd():fbMd(), miss=m==="brief"&&briefGates()[0].st[1]!=="ok", noVerdict=m==="feedback"&&fbGates()[2].st[1]!=="ok";
+  b.disabled=!store||!ready||miss||noVerdict||state==="busy"||sentAs[m]===now;
+  st.className="sendstate"+(state==="bad"?" bad":sentAs[m]===now?" ok":"");
+  st.textContent = !store ? (ready?"Not connected to the panel's storage.":"Connecting to your panel's storage…")
+    : state==="busy" ? "Sending…" : state==="bad" ? "Not sent. Check your connection and click again."
+    : sentAs[m]===now ? `Sent. Now type in your chat: ${chat}`
+    : miss ? "Fill in the name, product, audience, benefit and offer first."
+    : noVerdict ? "Choose an overall verdict first."
+    : sentAs[m] ? "You changed something. Send it again so Claude gets the new version." : "Nothing is made and nothing is spent when you send this.";
+}
+$("btnSend").addEventListener("click",async()=>{
+  const m=mode(); clearTimeout(draftT); renderSend("busy");
+  try{
+    if(m==="brief"){ const d=briefDoc("sent"); await save("panel/brief",d); sentAs.brief=d.md; }
+    else{ const md=fbMd(), o=document.querySelector('#fVerdict button[aria-pressed="true"]');
+      await save("panel/feedback",{md,brief:$("fBrief").value,take:$("fTake").value,verdict:o?o.dataset.v:"",
+        scenes:scenes.map(s=>({beat:s.beat,range:s.range,verdict:s.verdict,notes:s.notes,answers:{...s.answers}})),status:"sent",at:new Date().toISOString()}); sentAs.feedback=md; }
+    renderSend();
+  }catch(e){ renderSend("bad"); }
+});
+async function startStore(){
+  let db=null; try{ db=window.claude&&window.claude.use?await window.claude.use("db"):null; }catch{}
+  if(!db){ ready=true; $("fallback").hidden=false; renderSend(); renderScripts(); return; }
+  store=db;
+  const on=(path,fn)=>db.doc(path).onSnapshot(s=>fn(s&&s.exists?s.data():null,s),()=>{ if(path==="panel/brief"&&!ready){ ready=true; renderSend("bad"); } });
+  on("panel/brief",(d,s)=>{
+    const first=!ready; if(!d&&s&&s.metadata&&s.metadata.fromCache) return; ready=true;
+    if(d&&(first||d.by==="claude")&&seen!==d.at){ applyBrief(d); if(d.by==="panel"&&d.status==="sent") sentAs.brief=briefMd(); if(d.by==="claude") toast("Claude filled in your brief"); }
+    if(d) seen=d.at||""; renderRail();
+  });
+  on("panel/scripts",d=>{ SCRIPTS=d&&Array.isArray(d.items)?d.items.filter(x=>x&&x.v).map(x=>({...x,v:String(x.v)})):[]; renderScripts(); renderRail(); });
+  on("panel/choice",d=>{ pickedScript=d&&d.script?String(d.script):""; renderScripts(); renderRail(); });
+  on("panel/status",d=>{
+    $("nowCard").hidden=!d; if(!d) return;
+    $("nowStage").textContent=String(d.stage||""); $("nowNote").textContent=String(d.note||"");
+    $("nowCost").innerHTML=(Array.isArray(d.costs)?d.costs:[]).map(c=>`<div class="cost"><span>${esc(c&&c.label||"")}</span><span class="n">${esc(c&&c.credits!=null?c.credits:"")} credits</span></div>`).join("");
+  });
+}
+
+/* ---------- live data from the viewer's Higgsfield account ---------- */
 const MCP_SERVER="higgsfield";
 function payloadOf(result){
-  let p=result&&result.payload;
-  if(typeof p==="string"){ try{ p=JSON.parse(p); }catch{ const m=p.match(/\{[\s\S]*\}/); if(m){ try{p=JSON.parse(m[0]);}catch{}} } }
-  return p;
+  const c=[result&&result.structuredContent,result&&result.payload].concat(((result&&result.content)||[]).map(x=>x&&x.text));
+  for(const x of c){ if(x&&typeof x==="object") return x; if(typeof x==="string"){ try{ const j=JSON.parse(x); if(j&&typeof j==="object") return j; }catch{} } }
+  return null;
 }
-function startLive(){
-  if(!window.claude || window.claude.mcp===undefined){
-    $("rosterSrc").textContent="thumbnails: roster snapshot 2026-07-19 · live sync unavailable in this view";
-    return;
-  }
+function textOf(result){ return [result&&typeof result.payload==="string"?result.payload:""].concat(((result&&result.content)||[]).map(x=>x&&x.text||"")).join("\n"); }
+function voicesOf(result){
+  const p=payloadOf(result);
+  if(p&&Array.isArray(p.voices)) return p.voices.filter(v=>v&&v.voice_id&&v.name);
+  const out={}; for(const m of textOf(result).matchAll(/^- (.+?) \(voice_id=([\w-]+), voice_type=(\w+)\)/gm)) out[m[2]]={name:m[1],voice_id:m[2],voice_type:m[3]};
+  return Object.values(out);
+}
+const WHY={needs_reauth:"Sign in to Higgsfield again: Claude, Plugins, Higgsfield.",server_not_connected:"Connect Higgsfield in Claude under Plugins to see this.",
+  selection_required:"You have more than one Higgsfield connection. Choose one when Claude asks.",approval_required:"Allow this panel to read your Higgsfield account.",not_in_manifest:"This panel isn't allowed to read that from Higgsfield."};
+const GONE=["needs_reauth","server_not_connected","blocked_by_policy","approval_required"];
+async function startLive(){
+  let mcp=null; try{ mcp=window.claude&&window.claude.use?await window.claude.use("mcp"):null; }catch{}
+  if(!mcp){ $("rosterSrc").textContent="presenters: saved list from 19 July 2026"; $("voiceSrc").textContent="Voices load when you open the panel in Claude."; return; }
   const unsubs=[];
-  unsubs.push(window.claude.mcp.watchTool(MCP_SERVER,"balance",null,(ev)=>{
-    if(ev.type==="data"){
-      const p=payloadOf(ev.result);
-      if(p&&typeof p.credits==="number"){
-        $("creditsNum").textContent=Math.floor(p.credits).toLocaleString();
-        $("creditsDot").className="dot ok";
-        $("creditsChip").title="Higgsfield credits ("+(p.subscription_plan_type||"")+" plan)";
-      }
-    }else{
-      const c=ev.error&&ev.error.code;
-      $("creditsDot").className="dot warn";
-      if(c==="needs_reauth"){ $("creditsChip").title="Reconnect Higgsfield in claude.ai Settings → Connectors"; }
-      else if(c==="server_not_connected"){ $("creditsChip").title="Add the Higgsfield connector in claude.ai Settings → Connectors"; }
-      else if(c==="not_granted"||c==="capability_disabled"||c==="capability_removed"){ $("creditsChip").title="Live data not granted in this view"; }
-      else { $("creditsChip").title="Credits unavailable right now"; }
-    }
-  },{cache:{staleTime:30000},refetchInterval:120000}));
-  unsubs.push(window.claude.mcp.watchTool(MCP_SERVER,"list_voices",{size:100},(ev)=>{
-    if(ev.type==="data"){
-      const p=payloadOf(ev.result);
-      if(p&&Array.isArray(p.voices)&&p.voices.length){
-        voices=p.voices.filter(v=>v&&v.voice_id&&v.name);
-        $("voiceSrc").textContent="voices: live from your Higgsfield account ("+voices.length+")";
-        renderVoices();
-      }
-    }else{
-      const c=ev.error&&ev.error.code;
-      if(!voices) $("voiceSrc").textContent =
-        c==="needs_reauth" ? "reconnect Higgsfield in claude.ai Settings → Connectors to load voices" :
-        c==="server_not_connected" ? "add the Higgsfield connector to load voices" :
-        "voices unavailable in this view — ask Claude to list voices instead";
-    }
-  },{cache:{staleTime:300000}}));
-  unsubs.push(window.claude.mcp.watchTool(MCP_SERVER,"show_marketing_studio",
-    {action:"list",type:"avatar",size:100},(ev)=>{
-    if(ev.type==="data"){
-      const p=payloadOf(ev.result);
-      if(p&&Array.isArray(p.items)&&p.items.length){
-        const known=Object.fromEntries(ROSTER.map(a=>[a.id,a]));
-        liveRoster=p.items.filter(a=>a&&a.id&&a.name).map(a=>({
-          name:a.name,id:a.id,gender:a.gender||"—",
-          thumb:(known[a.id]||{}).thumb||null,age:(known[a.id]||{}).age||"unknown"}));
-        const when=ev.result.cache?new Date(ev.result.cache.storedAt):null;
-        $("rosterSrc").textContent="roster: live from your Higgsfield account"+
-          (when?` · fetched ${when.toLocaleTimeString()}`:"")+" · thumbnails: snapshot";
-        renderRoster();
-      }
-    }else{
-      const c=ev.error&&ev.error.code;
-      if(c==="needs_reauth"||c==="server_not_connected"||c==="blocked_by_policy"||c==="approval_required"){
-        liveRoster=null; renderRoster();
-        $("rosterSrc").textContent="roster: snapshot 2026-07-19 · "+
-          (c==="needs_reauth"?"reconnect Higgsfield in claude.ai Settings → Connectors to sync":
-           c==="server_not_connected"?"add the Higgsfield connector to sync":"live sync blocked by policy");
-      }
-      /* transient errors: keep whatever we have */
-    }
-  },{cache:{staleTime:60000}}));
-  addEventListener("pagehide",()=>unsubs.forEach(u=>u&&u()));
+  const watch=(tool,input,onData,onFail,opts)=>{ try{ unsubs.push(mcp.watchTool(MCP_SERVER,tool,input,ev=>{ if(ev.type==="data") onData(ev.result); else onFail((ev.error&&ev.error.code)||""); },opts)); }catch(e){ onFail((e&&e.code)||""); } };
+  watch("balance",{},r=>{ const p=payloadOf(r); if(p&&typeof p.credits==="number"){ $("creditsNum").textContent=Math.floor(p.credits).toLocaleString("en-US"); $("creditsDot").className="dot ok"; $("creditsChip").title="Your Higgsfield credits"; } },
+    c=>{ $("creditsDot").className="dot warn"; if(GONE.includes(c)) $("creditsNum").textContent="—"; $("creditsChip").title=WHY[c]||"Credits can't be loaded right now."; },{cache:{staleTime:30000},refetchInterval:120000});
+  watch("list_voices",{size:100},r=>{ const v=voicesOf(r); if(v.length){ voices=v; $("voiceSrc").textContent=v.length+" voices from your Higgsfield account"; renderVoices(); } },
+    c=>{ if(GONE.includes(c)){ voices=null; $("voiceList").innerHTML=""; } if(!voices) $("voiceSrc").textContent=WHY[c]||"Voices can't be loaded right now. Ask Claude to list them."; },{cache:{staleTime:300000}});
+  watch("ads_studio_list_avatars",{size:100},r=>{ const p=payloadOf(r); if(!p||!Array.isArray(p.items)||!p.items.length) return;
+      const known=Object.fromEntries(ROSTER.map(a=>[a.id,a])), live=p.items.filter(a=>a&&a.id&&a.name).map(a=>({name:String(a.name),id:String(a.id),gender:String(a.gender||""),thumb:(known[a.id]||{}).thumb||null,age:(known[a.id]||{}).age||"unknown"}));
+      const ids=new Set(live.map(a=>a.id)); liveRoster=p.has_more?live.concat(ROSTER.filter(a=>!ids.has(a.id))):live;
+      $("rosterSrc").textContent=liveRoster.length+" presenters from your Higgsfield account. Ages are a guess."; renderRoster(); },
+    c=>{ if(GONE.includes(c)){ liveRoster=null; renderRoster(); $("rosterSrc").textContent="presenters: saved list from 19 July 2026. "+(WHY[c]||""); } },{cache:{staleTime:60000}});
+  addEventListener("pagehide",()=>unsubs.forEach(u=>{ if(typeof u==="function") u(); }));
 }
 
 /* ---------- boot ---------- */
 renderRoster(); renderPinned(); renderScripts();
 ["hook / first line","product beat","punchline / proof","end card"].forEach(b=>addScene({beat:b}));
 selectTab("brief");
+startStore();
 startLive();
 </script>
+</body></html>
