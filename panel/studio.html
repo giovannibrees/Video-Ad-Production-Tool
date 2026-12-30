@@ -143,7 +143,7 @@
 
 <header class="top">
   <span class="wordmark">UGC<em>·</em>Studio</span>
-  <span class="sub">You approve every step before it costs credits</span>
+  <span class="sub">Your ads, from brief to video</span>
   <span class="spacer"></span>
   <span class="chip" id="creditsChip" title="Higgsfield credit balance"><span class="dot" id="creditsDot"></span>
     <span>credits</span> <span class="num" id="creditsNum">—</span></span>
@@ -242,7 +242,7 @@
         <div class="field"><label for="castDesc">Describe the person (look, vibe, wardrobe)</label>
         <textarea id="castDesc" placeholder="warm, silver-haired, Italian-nonna energy; linen shirt; laughs easily"></textarea></div>
         <p class="fine">Claude will generate a 1-credit character reference matching this, show it to you for
-        approval, then register it as a reusable custom presenter. Nothing is spent before you approve.</p>
+        approval, then register it as a reusable custom presenter.</p>
       </div>
       <p class="fine">You always choose the presenter. If you leave this empty, Claude shows you options and waits.</p>
     </div>
@@ -350,7 +350,7 @@
     <div class="card" id="costCard">
       <h2>Estimated spend</h2>
       <div id="costList"></div>
-      <p class="fine">This is an estimate. Claude shows you the real cost from Higgsfield before each step and waits for your yes.</p>
+      <p class="fine">This is an estimate. Claude shows you the real cost from Higgsfield first.</p>
     </div>
     <div class="card out">
       <div id="sendBox">
@@ -777,7 +777,7 @@ function renderSend(state){
     : sentAs[m]===now ? `Sent. Now type in your chat: ${chat}`
     : miss ? "Fill in the name, product, audience, benefit and offer first."
     : noVerdict ? "Choose an overall verdict first."
-    : sentAs[m] ? "You changed something. Send it again so Claude gets the new version." : "Nothing is made and nothing is spent when you send this.";
+    : sentAs[m] ? "You changed something. Send it again so Claude gets the new version." : "Claude takes it from there.";
 }
 $("btnSend").addEventListener("click",async()=>{
   const m=mode(); clearTimeout(draftT); renderSend("busy");
